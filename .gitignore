@@ -1,0 +1,25 @@
+# Python & test caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Raw/preprocessed EEG, THINGS images, and behavioral triplets (downloaded on demand)
+/data/
+*.part
+*.zip
+
+# Copyright-restricted THINGS object thumbnails (generated locally only, never redistributed)
+demo/assets/imgs/
+
+# Large intermediate arrays, duplicate JSON, vector copies, and runtime logs
+results/features/
+results/aligned/
+results/alignment/
+results/figures/*.svg
+results/overnight_run.log
+
+# Local workspace agent scaffolding & internal draft notes
+.agents/
+AGENTS.md
+CLAUDE.md
+Does Teaching AI Human Judgment Make It More Brain-Like—and When.md

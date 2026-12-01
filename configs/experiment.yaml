@@ -1,0 +1,85 @@
+# NeuroAI EEG Alignment — Lean Overnight Experiment Configuration
+
+seed: 42
+
+paths:
+  data_dir: data
+  raw_eeg_dir: data/raw_eeg
+  preproc_eeg_dir: data/preproc_eeg
+  images_dir: data/images
+  triplets_dir: data/triplets
+  meta_dir: data/meta
+  features_dir: results/features
+  aligned_dir: results/aligned
+  alignment_dir: results/alignment
+  figures_dir: results/figures
+  demo_data_dir: demo/data
+
+urls:
+  image_metadata: "https://osf.io/download/qkgtf/"
+  training_images: "https://osf.io/download/3v527/"
+  test_images: "https://osf.io/download/znu7b/"
+  triplets_train: "https://osf.io/download/5mwts/"
+  triplets_val: "https://osf.io/download/b2a4j/"
+  raw_eeg_figshare:
+    1: "https://osf.io/download/z3xya/"
+    2: "https://osf.io/download/yjcqp/"
+    3: "https://osf.io/download/5evgd/"
+    4: "https://osf.io/download/6b4tq/"
+    5: "https://osf.io/download/vxrja/"
+    6: "https://osf.io/download/bcsm8/"
+
+eeg:
+  subjects: [1, 2, 3, 4, 5]       # Scale to [1..10] later if desired
+  n_sessions: 4
+  sfreq: 100                      # 10 ms time bins
+  l_freq: 0.1
+  h_freq: 40.0
+  tmin: -0.1                      # -100 ms baseline
+  tmax: 0.5                       # +500 ms post-stimulus
+  baseline: [-0.1, 0.0]
+  mvnn_dim: epochs                # Fit shrinkage cov per epoch strictly on training trials
+  delete_raw_after_preproc: true  # Keeps disk footprint under ~2 GB
+  occipital_regex: "^O *|^P *"    # Gifford 17-ch sanity check on Subject 01
+
+features:
+  batch_size: 64                  # Safe for 8 GB VRAM under fp16 autocast
+  num_workers: 0                  # Zero Windows spawn overhead & guaranteed pickling safety
+  models:
+    - name: resnet50
+      family: timm
+      model_id: resnet50
+      pretrained: true
+    - name: dinov2_vitb14
+      family: timm
+      model_id: vit_base_patch14_dinov2.lvd142m
+      pretrained: true
+    - name: clip_vitb16
+      family: open_clip
+      model_id: ViT-B-16
+      pretrained: openai
+    - name: resnet50_untrained
+      family: timm
+      model_id: resnet50
+      pretrained: false
+
+alignment_training:
+  # Models receiving linear gLocal affine alignment
+  glocal_models: [resnet50, dinov2_vitb14, clip_vitb16]
+  # Model also receiving a leak-free nonlinear residual MLP adapter
+  nonlinear_models: [clip_vitb16]
+  lambda_grid: [0.001, 0.01, 0.1, 1.0]
+  max_train_triplets: 1000000     # Subsample from filtered leak-free triplets (fast & accurate)
+  epochs: 25
+  batch_size: 4096
+  lr: 0.003
+  residual_hidden_dim: 512
+  residual_weight_decay: 0.01
+
+analysis:
+  n_bootstraps: 1000
+  n_split_half: 20
+  n_permutations: 2000
+  alpha: 0.05
+  early_window_ms: [80, 130]
+  late_window_ms: [200, 450]

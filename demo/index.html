@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>When Does Human-Aligned AI Match a Human Brain?</title>
+  <meta name="description" content="Millisecond-by-millisecond 63-channel EEG alignment across 200 held-out objects: when teaching AI human similarity helps, saturates, or hurts." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #FAF9F6;
+      --surface: #F3F1EB;
+      --ink: #141413;
+      --muted: #5C5B57;
+      --rule: #E4E2DC;
+      --stage: #111317;
+      --base: #2B5C8F;
+      --aligned: #D94E34;
+      --nonlinear: #8F2D56;
+      --untrained: #6B7280;
+      --human: #0D9488;
+      --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow-x: clip;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 36px 24px 96px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 24px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--rule);
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .topbar a {
+      color: var(--ink);
+      text-decoration: none;
+      border-bottom: 1px solid var(--rule);
+      padding-bottom: 1px;
+    }
+
+    .topbar a:hover { border-bottom-color: var(--ink); }
+
+    .topbar-links {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .banner {
+      display: none;
+      padding: 12px 16px;
+      margin-bottom: 28px;
+      border-left: 3px solid var(--aligned);
+      background: var(--surface);
+      font-size: 0.92rem;
+      color: var(--ink);
+    }
+
+    .banner.visible { display: block; }
+
+    h1 {
+      font-size: clamp(2rem, 4.2vw, 3.05rem);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      margin: 0 0 18px;
+      max-width: 18ch;
+      overflow-wrap: break-word;
+    }
+
+    h2 {
+      font-size: clamp(1.35rem, 2.4vw, 1.78rem);
+      line-height: 1.22;
+      letter-spacing: -0.015em;
+      font-weight: 600;
+      margin: 0 0 10px;
+    }
+
+    p {
+      max-width: 64ch;
+      margin: 0 0 16px;
+      color: var(--muted);
+    }
+
+    .nums { font-variant-numeric: tabular-nums; }
+
+    section {
+      padding: 48px 0;
+      border-top: 1px solid var(--rule);
+    }
+
+    section:first-of-type {
+      border-top: none;
+      padding-top: 16px;
+    }
+
+    /* Hero + Beat 1: 5 Hz RSVP Stage */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 40px;
+      align-items: center;
+    }
+
+    .headline-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--rule);
+    }
+
+    .stat-cell { min-width: 0; }
+
+    .stat-num {
+      font-size: 1.3rem;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .stat-num.pos { color: var(--aligned); }
+    .stat-num.neg { color: var(--base); }
+
+    .stat-lbl {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .rsvp-box {
+      background: var(--stage);
+      color: #F4F3EE;
+      padding: 24px;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .rsvp-viewport {
+      width: 240px;
+      height: 220px;
+      background: #1B1E24;
+      border: 1px solid #2A2F38;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .rsvp-viewport.flash-on {
+      border-color: #D94E34;
+      background: #232730;
+    }
+
+    .rsvp-viewport img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .rsvp-word {
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: #FAF9F6;
+      letter-spacing: -0.015em;
+      text-transform: capitalize;
+      z-index: 2;
+    }
+
+    .rsvp-pulse-bar {
+      width: 100%;
+      height: 4px;
+      background: #2A2F38;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .rsvp-pulse-fill {
+      width: 0%;
+      height: 100%;
+      background: var(--aligned);
+    }
+
+    .rsvp-fixation {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      pointer-events: none;
+      opacity: 0.35;
+      z-index: 1;
+    }
+
+    .rsvp-fixation::before, .rsvp-fixation::after {
+      content: "";
+      position: absolute;
+      background: #FAF9F6;
+    }
+
+    .rsvp-fixation::before { left: 6px; top: 0; width: 2px; height: 14px; }
+    .rsvp-fixation::after { top: 6px; left: 0; height: 2px; width: 14px; }
+
+    .rsvp-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.86rem;
+      color: #C2C5CC;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      border: 1px solid var(--ink);
+      background: transparent;
+      color: var(--ink);
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    button:focus-visible, input[type="range"]:focus-visible {
+      outline: 2px solid var(--aligned);
+      outline-offset: 2px;
+    }
+
+    .btn-dark {
+      border-color: #F4F3EE;
+      color: #F4F3EE;
+    }
+
+    .btn-dark:hover {
+      background: #F4F3EE;
+      color: var(--stage);
+    }
+
+    .btn-primary {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    /* Beat 2: Odd-One-Out Game */
+    .triplet-stage { margin-top: 22px; }
+
+    .triplet-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      max-width: 720px;
+    }
+
+    .triplet-choice {
+      border: 1px solid var(--rule);
+      background: #FFFFFF;
+      padding: 14px;
+      border-radius: 4px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      color: var(--ink);
+    }
+
+    .triplet-choice:hover { border-color: var(--ink); }
+
+    .triplet-thumb {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-weight: 600;
+      font-size: 1.15rem;
+      color: var(--ink);
+      text-transform: capitalize;
+      padding: 12px;
+      text-align: center;
+      position: relative;
+    }
+
+    .triplet-thumb img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .triplet-caption {
+      font-size: 0.9rem;
+      color: var(--muted);
+      text-transform: capitalize;
+    }
+
+    .game-status {
+      margin-top: 14px;
+      font-size: 0.94rem;
+      color: var(--ink);
+      min-height: 28px;
+    }
+
+    .round-feedback {
+      margin-top: 8px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      min-height: 22px;
+    }
+
+    .scorecard {
+      display: none;
+      margin-top: 20px;
+      padding: 20px;
+      background: var(--surface);
+      max-width: 720px;
+      border-radius: 4px;
+    }
+
+    .scorecard.visible { display: block; }
+
+    .score-bars {
+      display: grid;
+      grid-template-columns: 165px 1fr 54px;
+      gap: 10px 14px;
+      align-items: center;
+      margin-top: 14px;
+      font-size: 0.92rem;
+    }
+
+    .bar-track {
+      height: 10px;
+      background: #E2DFD7;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .bar-fill { height: 100%; }
+
+    /* Beat 3: The Millisecond Split (Interactive Hero Core) */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px 24px;
+      align-items: center;
+      justify-content: space-between;
+      margin: 22px 0 20px;
+      padding: 14px 18px;
+      background: var(--surface);
+      border-radius: 4px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .seg-group button {
+      border: none;
+      border-radius: 0;
+      padding: 7px 14px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .seg-group button.active {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .split-stage {
+      display: grid;
+      grid-template-columns: minmax(260px, 0.78fr) minmax(0, 1.45fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    .topo-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #topoCanvas {
+      width: 280px;
+      height: 295px;
+      display: block;
+    }
+
+    .colorbar-wrap {
+      width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .colorbar-grad {
+      height: 9px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #2B5C8F 0%, #FAF9F6 50%, #D94E34 100%);
+      border: 1px solid var(--rule);
+    }
+
+    .colorbar-labels {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .chart-panel { width: 100%; }
+
+    #curveSvg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .scrubber-row {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 16px;
+      align-items: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--aligned);
+      cursor: pointer;
+    }
+
+    .ms-readout {
+      font-size: 1.25rem;
+      font-weight: 700;
+      min-width: 78px;
+      text-align: right;
+    }
+
+    .window-note {
+      margin-top: 14px;
+      font-size: 0.94rem;
+      color: var(--ink);
+      padding-left: 12px;
+      border-left: 2px solid var(--rule);
+    }
+
+    /* Beat 4: Honest Failure Gallery with Inline Delta Sparkbars */
+    .cases-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 24px;
+      margin-top: 24px;
+    }
+
+    .case-item {
+      border-top: 2px solid var(--rule);
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .case-item.hurt { border-top-color: var(--base); }
+    .case-item.gain { border-top-color: var(--aligned); }
+
+    .case-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .case-title {
+      font-weight: 600;
+      font-size: 1.05rem;
+      color: var(--ink);
+      text-transform: capitalize;
+    }
+
+    .case-tag {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .case-bars {
+      width: 100%;
+      height: 46px;
+      display: block;
+    }
+
+    .case-note {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--rule);
+      font-size: 0.86rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    footer a {
+      color: var(--ink);
+      text-decoration: none;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    @media (max-width: 820px) {
+      .hero-grid, .split-stage { grid-template-columns: 1fr; }
+      .triplet-grid { grid-template-columns: 1fr; }
+      .headline-stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav class="topbar" aria-label="Project links">
+      <span>63-channel human EEG · 200 held-out THINGS objects · zero leakage</span>
+      <div class="topbar-links">
+        <a href="https://github.com/v1nayh3g/when-ai-matches-the-brain/blob/main/report/writeup.md" target="_blank" rel="noopener">Read 1.5-page write-up</a>
+        <a href="https://github.com/v1nayh3g/when-ai-matches-the-brain" target="_blank" rel="noopener">View code on GitHub</a>
+      </div>
+    </nav>
+
+    <div id="previewBanner" class="banner">
+      Showing synthetic preview curves because <code>data/results.json</code> could not be loaded. Serve this folder over HTTP (for example <code>python -m http.server 8000</code>) to view the real 63-channel EEG data.
+    </div>
+
+    <!-- Beat 1: Hero + 5 Hz Brain Speed Stage -->
+    <section>
+      <div class="hero-grid">
+        <div>
+          <h1>When does human-aligned AI match a human brain?</h1>
+          <p>
+            Vision models can be aligned to human odd-one-out choices until they group objects by meaning. In 63-channel human EEG across 5 subjects, whether that behavioral gain actually matches brain activity depends on pretraining, and when in the first 500 milliseconds you look.
+          </p>
+          <p>
+            Hit play on the right to experience the exact 5 Hz pace EEG participants watched: 100 ms stimulus on, 100 ms blank screen off.
+          </p>
+
+          <div class="headline-stats nums">
+            <div class="stat-cell">
+              <div class="stat-num pos">+0.026 RSA</div>
+              <div class="stat-lbl">DINOv2 late gain (5/5 subjects, p &lt; 0.05 at 360–420 ms)</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-num">+0.003 RSA</div>
+              <div class="stat-lbl">CLIP late change (already saturated by language)</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-num neg">-0.018 RSA</div>
+              <div class="stat-lbl">ResNet-50 drops late despite +9.9% better behavior</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rsvp-box">
+          <div class="rsvp-viewport" id="rsvpViewport">
+            <img id="rsvpImg" alt="" />
+            <span id="rsvpWord" class="rsvp-word">Press play</span>
+            <div class="rsvp-fixation" aria-hidden="true"></div>
+          </div>
+          <div class="rsvp-pulse-bar" aria-hidden="true">
+            <div id="rsvpFill" class="rsvp-pulse-fill"></div>
+          </div>
+          <div class="rsvp-meta">
+            <span id="rsvpCounter" class="nums">0.0 s / 5.0 s (5 Hz)</span>
+            <button id="rsvpBtn" class="btn-dark" type="button">Play 5 s flash</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Beat 2: 6-Round Odd-One-Out Game -->
+    <section>
+      <h2>Try the task that trained the alignment</h2>
+      <p>
+        Click the odd one out across 6 real THINGS validation triplets where Base CLIP disagreed with human consensus and linear alignment (gLocal) flipped to match people. None of the 200 EEG test objects ever appeared during training.
+      </p>
+
+      <div class="triplet-stage">
+        <div id="tripletGrid" class="triplet-grid"></div>
+        <div id="gameStatus" class="game-status nums">Round 1 of 6: click the object that belongs least with the other two.</div>
+        <div id="roundFeedback" class="round-feedback"></div>
+
+        <div id="scorecard" class="scorecard">
+          <strong>How your choices compare on held-out THINGS triplets</strong>
+          <div id="scoreBars" class="score-bars nums"></div>
+          <div style="margin-top:16px;">
+            <button id="replayGameBtn" type="button">Play again</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Beat 3: The Millisecond Split (Interactive Hero Core) -->
+    <section>
+      <h2>Scrub half a second of human vision</h2>
+      <p>
+        Drag the slider from image onset (0 ms) to 500 ms, or switch between DINOv2, CLIP, and ResNet-50. Left: 63-channel local scalp searchlight showing where alignment helps (red) or hurts (blue). Right: whole-scalp alignment plotted against the teal human-to-human agreement ribbon.
+      </p>
+
+      <div class="controls-bar">
+        <div class="seg-group" id="modelSwitch" role="group" aria-label="Vision backbone">
+          <button type="button" data-model="dinov2_vitb14" class="active">DINOv2</button>
+          <button type="button" data-model="clip_vitb16">CLIP ViT-B/16</button>
+          <button type="button" data-model="resnet50">ResNet-50</button>
+        </div>
+
+        <div class="seg-group" id="metricSwitch" role="group" aria-label="Alignment metric">
+          <button type="button" data-metric="rsa" class="active">RSA (Spearman r)</button>
+          <button type="button" data-metric="procrustes">Procrustes (baseline-corr.)</button>
+        </div>
+      </div>
+
+      <div class="split-stage">
+        <div class="topo-panel">
+          <canvas id="topoCanvas" width="280" height="295" aria-label="63-channel scalp alignment delta topomap"></canvas>
+          <div class="colorbar-wrap">
+            <div class="colorbar-grad"></div>
+            <div class="colorbar-labels nums">
+              <span id="cbarMin">-0.04</span>
+              <span>0 (no change)</span>
+              <span id="cbarMax">+0.04</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <svg id="curveSvg" viewBox="0 0 640 310" role="img" aria-label="Time-resolved brain alignment curves"></svg>
+        </div>
+      </div>
+
+      <div class="scrubber-row">
+        <button id="playTimeBtn" class="btn-primary" type="button">Play 0.05x</button>
+        <input id="timeSlider" type="range" min="0" max="59" value="47" step="1" aria-label="Time in milliseconds" />
+        <div id="msReadout" class="ms-readout nums">370 ms</div>
+      </div>
+
+      <div id="windowNote" class="window-note nums"></div>
+    </section>
+
+    <!-- Beat 4: Honest Failure Gallery -->
+    <section>
+      <h2>Where human alignment helps, and where it hurts</h2>
+      <p>
+        Even inside DINOv2, the winning backbone, human alignment creates real object-level trade-offs. Compressing visual texture drops early 80 to 130 ms match on distinctive shapes like snowshoes and gondolas, while boosting late semantic match on foods like hamburgers and batter.
+      </p>
+      <div id="casesList" class="cases-list"></div>
+    </section>
+
+    <footer>
+      <span>Code &amp; derived metrics: MIT License. THINGS-EEG2 (Gifford et al., 2022, CC-BY) &amp; THINGS triplets (Hebart et al., CC0); copyright-restricted object photos are not redistributed online.</span>
+      <a href="https://github.com/v1nayh3g/when-ai-matches-the-brain" target="_blank" rel="noopener">github.com/v1nayh3g/when-ai-matches-the-brain</a>
+    </footer>
+  </main>
+
+  <script>
+    let DATA = null;
+    let LOCAL_IMGS_AVAILABLE = false;
+    let currentModel = "dinov2_vitb14";
+    let currentMetric = "rsa";
+    let currentTimeIdx = 47;
+    let playTimer = null;
+
+    function cleanName(raw) {
+      return String(raw || "").replace(/\d+$/, "").replace(/_/g, " ").trim();
+    }
+
+    function probeLocalImages(items) {
+      return new Promise(resolve => {
+        const first = (items || []).find(it => it && it.src);
+        if (!first) return resolve(false);
+        const im = new Image();
+        im.onload = () => resolve(true);
+        im.onerror = () => resolve(false);
+        im.src = first.src;
+      });
+    }
+
+    function buildFallbackData() {
+      const times = [];
+      for (let ms = -100; ms <= 490; ms += 10) times.push(ms);
+      const gauss = (t, mu, sd) => Math.exp(-0.5 * ((t - mu) / sd) ** 2);
+      const chNames = [], xy = [];
+      for (let ring = 0; ring < 4; ring++) {
+        const r = ring === 0 ? 0.0 : 0.28 * ring;
+        const count = ring === 0 ? 1 : [10, 22, 30][ring - 1];
+        for (let k = 0; k < count; k++) {
+          const ang = (2 * Math.PI * k) / count;
+          chNames.push("E" + (chNames.length + 1));
+          xy.push([+(r * Math.cos(ang)).toFixed(3), +(r * Math.sin(ang)).toFixed(3)]);
+        }
+      }
+      const makeCurves = (boostLate, dropEarly) => {
+        const base = times.map(t => t < 40 ? 0.004 : 0.05 * gauss(t, 110, 35) + 0.04 * gauss(t, 350, 75));
+        const gloc = times.map((t, i) => base[i] + (t > 60 && t < 150 ? dropEarly * gauss(t, 105, 25) : 0) + (t > 200 ? boostLate * gauss(t, 370, 55) : 0));
+        return { base_mean: base, glocal_mean: gloc, sig_cluster: times.map(t => boostLate > 0.03 && t >= 360 && t <= 420) };
+      };
+      const makeTopo = (boostLate, dropEarly) => times.map(t =>
+        xy.map(([x, y]) => dropEarly * gauss(t, 105, 25) * Math.max(0, -y) + boostLate * gauss(t, 370, 55) * (0.4 + 0.6 * Math.abs(x)))
+      );
+      const humanMean = times.map(t => t < 40 ? 0.01 : 0.31 * gauss(t, 115, 30) + 0.14 * gauss(t, 350, 75));
+      return {
+        isPreview: true,
+        meta: { n_subjects: 5, n_channels: xy.length, early_window_ms: [80, 130], late_window_ms: [200, 450] },
+        times_ms: times,
+        channels: { names: chNames, xy },
+        human: {
+          rsa_inter_mean: humanMean,
+          rsa_inter_min: humanMean.map(v => v * 0.72),
+          rsa_inter_max: humanMean.map(v => v * 1.45),
+          procrustes_inter_mean: humanMean.map(v => v * 0.75 + 0.15),
+          procrustes_inter_min: humanMean.map(v => v * 0.55 + 0.13),
+          procrustes_inter_max: humanMean.map(v => v * 1.15 + 0.18),
+        },
+        untrained: {
+          rsa_mean: times.map(t => t < 40 ? 0.002 : 0.068 * gauss(t, 110, 28)),
+          procrustes_mean: times.map(t => t < 40 ? 0.15 : 0.15 + 0.11 * gauss(t, 110, 28)),
+        },
+        models: {
+          dinov2_vitb14: { label: "DINOv2 ViT-B/14", behavioral: { base_val_odd_one_out: 0.414, glocal_val_odd_one_out: 0.600 }, rsa: makeCurves(0.052, 0.005), procrustes: makeCurves(0.024, 0.010) },
+          clip_vitb16: { label: "CLIP ViT-B/16", behavioral: { base_val_odd_one_out: 0.532, glocal_val_odd_one_out: 0.610 }, rsa: makeCurves(0.004, 0.012), procrustes: makeCurves(0.010, 0.006) },
+          resnet50: { label: "ResNet-50", behavioral: { base_val_odd_one_out: 0.494, glocal_val_odd_one_out: 0.593 }, rsa: makeCurves(-0.025, -0.003), procrustes: makeCurves(-0.012, -0.009) },
+        },
+        topo_delta: { dinov2_vitb14: makeTopo(0.045, 0.005), clip_vitb16: makeTopo(0.008, 0.010), resnet50: makeTopo(-0.038, -0.015) },
+        topo_vlim: 0.045,
+        object_cases: [
+          { kind: "early_hurt", name: "snowshoe", early_delta: -0.328, late_delta: -0.087, note: "Alignment compressed low-level visual texture/shape match in the 80-130 ms window." },
+          { kind: "early_hurt", name: "gondola", early_delta: -0.303, late_delta: +0.055, note: "Alignment compressed low-level visual texture/shape match in the 80-130 ms window." },
+          { kind: "early_hurt", name: "duffel bag", early_delta: -0.266, late_delta: +0.037, note: "Alignment compressed low-level visual texture/shape match in the 80-130 ms window." },
+          { kind: "late_gain", name: "hamburger", early_delta: +0.123, late_delta: +0.283, note: "Human semantic grouping boosted brain alignment after 200 ms." },
+          { kind: "late_gain", name: "batter", early_delta: +0.071, late_delta: +0.234, note: "Human semantic grouping boosted brain alignment after 200 ms." },
+        ],
+        demo: {
+          rsvp_items: ["aircraft carrier", "bike", "bun", "chest", "creme brulee", "drum", "french horn", "handbrake", "hamburger", "snowshoe", "gondola", "duffel bag"].map(n => ({ name: n, src: "" })),
+          odd_one_out_rounds: [
+            { items: [{ name: "syrup", src: "" }, { name: "rope", src: "" }, { name: "garter", src: "" }], human_odd: 0, base_ai_odd: 1, aligned_ai_odd: 0 },
+            { items: [{ name: "waffle iron", src: "" }, { name: "cornhusk", src: "" }, { name: "iguana", src: "" }], human_odd: 2, base_ai_odd: 0, aligned_ai_odd: 2 },
+            { items: [{ name: "microphone", src: "" }, { name: "space shuttle", src: "" }, { name: "turtle", src: "" }], human_odd: 2, base_ai_odd: 0, aligned_ai_odd: 2 },
+            { items: [{ name: "saddle", src: "" }, { name: "meatball", src: "" }, { name: "stomach", src: "" }], human_odd: 1, base_ai_odd: 0, aligned_ai_odd: 1 },
+            { items: [{ name: "polisher", src: "" }, { name: "hip", src: "" }, { name: "hamster", src: "" }], human_odd: 0, base_ai_odd: 1, aligned_ai_odd: 0 },
+            { items: [{ name: "mixer", src: "" }, { name: "mandolin", src: "" }, { name: "snowmobile", src: "" }], human_odd: 2, base_ai_odd: 0, aligned_ai_odd: 2 },
+          ],
+        },
+      };
+    }
+
+    /* ---------------- Beat 1: 5 Hz RSVP Loop ---------------- */
+    function initRSVP() {
+      const btn = document.getElementById("rsvpBtn");
+      const viewport = document.getElementById("rsvpViewport");
+      const img = document.getElementById("rsvpImg");
+      const word = document.getElementById("rsvpWord");
+      const counter = document.getElementById("rsvpCounter");
+      const fill = document.getElementById("rsvpFill");
+      let running = false;
+
+      btn.addEventListener("click", () => {
+        if (running) return;
+        running = true;
+        btn.disabled = true;
+        const items = DATA.demo.rsvp_items;
+        const totalFrames = 25;
+        let frame = 0;
+
+        function step() {
+          if (frame >= totalFrames) {
+            viewport.classList.remove("flash-on");
+            img.style.display = "none";
+            word.style.display = "block";
+            word.textContent = "25 objects in 5.0 s";
+            counter.textContent = "5.0 s / 5.0 s (5 Hz)";
+            fill.style.width = "100%";
+            running = false;
+            btn.disabled = false;
+            return;
+          }
+          const item = items[frame % items.length];
+          viewport.classList.add("flash-on");
+          if (LOCAL_IMGS_AVAILABLE && item.src) {
+            img.src = item.src;
+            img.style.display = "block";
+            word.style.display = "none";
+          } else {
+            img.style.display = "none";
+            word.style.display = "block";
+            word.textContent = cleanName(item.name);
+          }
+          counter.textContent = `${((frame * 0.2) + 0.1).toFixed(1)} s / 5.0 s (5 Hz)`;
+          fill.style.width = `${Math.round(((frame + 1) / totalFrames) * 100)}%`;
+
+          setTimeout(() => {
+            viewport.classList.remove("flash-on");
+            img.style.display = "none";
+            word.style.display = "none";
+            frame += 1;
+            setTimeout(step, 100);
+          }, 100);
+        }
+        step();
+      });
+    }
+
+    /* ---------------- Beat 2: 6-Round Odd-One-Out ---------------- */
+    function initGame() {
+      const grid = document.getElementById("tripletGrid");
+      const status = document.getElementById("gameStatus");
+      const feedback = document.getElementById("roundFeedback");
+      const scorecard = document.getElementById("scorecard");
+      const scoreBars = document.getElementById("scoreBars");
+      const replayBtn = document.getElementById("replayGameBtn");
+      const rounds = DATA.demo.odd_one_out_rounds;
+      let roundIdx = 0;
+      let humanAgree = 0;
+
+      function renderRound() {
+        scorecard.classList.remove("visible");
+        grid.innerHTML = "";
+        if (roundIdx >= rounds.length) {
+          showScorecard();
+          return;
+        }
+        const r = rounds[roundIdx];
+        status.textContent = `Round ${roundIdx + 1} of ${rounds.length}: click the object that belongs least with the other two.`;
+        r.items.forEach((it, idx) => {
+          const label = cleanName(it.name);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "triplet-choice";
+          const mediaHtml = (LOCAL_IMGS_AVAILABLE && it.src)
+            ? `<img src="${it.src}" alt="${label}">`
+            : `<span>${label}</span>`;
+          btn.innerHTML = `
+            <div class="triplet-thumb">${mediaHtml}</div>
+            <div class="triplet-caption">${(LOCAL_IMGS_AVAILABLE && it.src) ? label : "Option " + (idx + 1)}</div>
+          `;
+          btn.addEventListener("click", () => {
+            const matched = idx === r.human_odd;
+            if (matched) humanAgree += 1;
+            const humanWord = cleanName(r.items[r.human_odd].name);
+            const baseWord = cleanName(r.items[r.base_ai_odd].name);
+            feedback.textContent =
+              `Last round: you picked "${label}" (${matched ? "matched human consensus" : `human consensus was "${humanWord}"`}; ` +
+              `Base CLIP picked "${baseWord}", Aligned CLIP picked "${humanWord}").`;
+            roundIdx += 1;
+            renderRound();
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function showScorecard() {
+        status.textContent = `Finished all ${rounds.length} rounds.`;
+        const clipBeh = DATA.models.clip_vitb16.behavioral || {};
+        const dinoBeh = DATA.models.dinov2_vitb14.behavioral || {};
+        const rows = [
+          { label: "Your choices (6 rounds)", pct: Math.round((humanAgree / rounds.length) * 100), color: "#0D9488" },
+          { label: "Human ceiling (THINGS)", pct: 67, color: "#141413" },
+          { label: "Aligned CLIP (322k val)", pct: Math.round((clipBeh.glocal_val_odd_one_out || 0.61) * 100), color: "#D94E34" },
+          { label: "Aligned DINOv2 (322k val)", pct: Math.round((dinoBeh.glocal_val_odd_one_out || 0.60) * 100), color: "#D94E34" },
+          { label: "Base CLIP (322k val)", pct: Math.round((clipBeh.base_val_odd_one_out || 0.53) * 100), color: "#2B5C8F" },
+          { label: "Base DINOv2 (322k val)", pct: Math.round((dinoBeh.base_val_odd_one_out || 0.41) * 100), color: "#2B5C8F" },
+        ];
+        scoreBars.innerHTML = rows.map(row => `
+          <span>${row.label}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${row.pct}%;background:${row.color}"></div></div>
+          <span>${row.pct}%</span>
+        `).join("");
+        scorecard.classList.add("visible");
+      }
+
+      replayBtn.addEventListener("click", () => {
+        roundIdx = 0; humanAgree = 0; feedback.textContent = "";
+        renderRound();
+      });
+      renderRound();
+    }
+
+    /* ---------------- Beat 3: Live 63-Channel Scalp Topomap + Synced Curves ---------------- */
+    function divergingColor(normVal) {
+      const v = Math.max(-1, Math.min(1, normVal));
+      let r, g, b;
+      if (v >= 0) {
+        r = Math.round(250 + (217 - 250) * v);
+        g = Math.round(249 + (78 - 249) * v);
+        b = Math.round(246 + (52 - 246) * v);
+      } else {
+        const a = -v;
+        r = Math.round(250 + (43 - 250) * a);
+        g = Math.round(249 + (92 - 249) * a);
+        b = Math.round(246 + (143 - 246) * a);
+      }
+      return [r, g, b];
+    }
+
+    function drawTopomap() {
+      const canvas = document.getElementById("topoCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      const cx = W / 2, cy = H / 2 + 12, R = 112;
+
+      ctx.clearRect(0, 0, W, H);
+      const xy = DATA.channels.xy;
+      const vals = DATA.topo_delta[currentModel][currentTimeIdx];
+      const vlim = DATA.topo_vlim || 0.045;
+
+      const imgData = ctx.createImageData(W, H);
+      const buf = imgData.data;
+
+      for (let py = 0; py < H; py++) {
+        const ny = (cy - py) / R;
+        for (let px = 0; px < W; px++) {
+          const nx = (px - cx) / R;
+          if (nx * nx + ny * ny > 1.0) continue;
+          let num = 0, den = 0;
+          for (let c = 0; c < xy.length; c++) {
+            const dx = nx - xy[c][0];
+            const dy = ny - xy[c][1];
+            const w = 1.0 / (dx * dx + dy * dy + 0.032);
+            num += w * vals[c];
+            den += w;
+          }
+          const [r, g, b] = divergingColor((num / den) / vlim);
+          const off = (py * W + px) * 4;
+          buf[off] = r; buf[off + 1] = g; buf[off + 2] = b; buf[off + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      ctx.strokeStyle = "#141413";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, cy - R + 1);
+      ctx.lineTo(cx, cy - R - 16);
+      ctx.lineTo(cx + 14, cy - R + 1);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(20, 20, 19, 0.36)";
+      for (let c = 0; c < xy.length; c++) {
+        const ex = cx + xy[c][0] * R;
+        const ey = cy - xy[c][1] * R;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      document.getElementById("cbarMin").textContent = (-vlim).toFixed(3);
+      document.getElementById("cbarMax").textContent = "+" + vlim.toFixed(3);
+    }
+
+    function drawCurves() {
+      const svg = document.getElementById("curveSvg");
+      const times = DATA.times_ms;
+      const m = DATA.models[currentModel][currentMetric];
+      let base = m.base_mean.slice();
+      let gloc = m.glocal_mean.slice();
+      const sig = currentMetric === "rsa" ? (m.sig_cluster || []) : [];
+      let untr = DATA.untrained[currentMetric + "_mean"].slice();
+      let hLo = DATA.human[currentMetric + "_inter_min"].slice();
+      let hHi = DATA.human[currentMetric + "_inter_max"].slice();
+      let hMu = DATA.human[currentMetric + "_inter_mean"].slice();
+
+      if (currentMetric === "procrustes") {
+        const preIdx = times.map((t, i) => t < 0 ? i : -1).filter(i => i >= 0);
+        const meanPre = arr => preIdx.reduce((s, i) => s + arr[i], 0) / Math.max(preIdx.length, 1);
+        const sb = meanPre(base), sg = meanPre(gloc), su = meanPre(untr), sh = meanPre(hMu);
+        base = base.map(v => v - sb);
+        gloc = gloc.map(v => v - sg);
+        untr = untr.map(v => v - su);
+        hMu = hMu.map(v => v - sh);
+        hLo = hLo.map(v => v - sh);
+        hHi = hHi.map(v => v - sh);
+      }
+
+      const pad = { l: 48, r: 94, t: 24, b: 36 };
+      const W = 640, H = 310;
+      const pw = W - pad.l - pad.r;
+      const ph = H - pad.t - pad.b;
+
+      const allVals = [...base, ...gloc, ...untr, ...hHi, ...hLo, 0];
+      const ymin = Math.min(-0.04, Math.min(...allVals) * 1.08);
+      const ymax = Math.max(...allVals) * 1.08;
+      const tMin = times[0], tMax = times[times.length - 1];
+
+      const xOf = t => pad.l + ((t - tMin) / (tMax - tMin)) * pw;
+      const yOf = v => pad.t + ph - ((v - ymin) / (ymax - ymin)) * ph;
+      const pathOf = arr => arr.map((v, i) => `${i === 0 ? "M" : "L"}${xOf(times[i]).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+
+      const ribbon = [
+        ...hHi.map((v, i) => `${i === 0 ? "M" : "L"}${xOf(times[i]).toFixed(1)},${yOf(v).toFixed(1)}`),
+        ...hLo.slice().reverse().map((v, i) => `L${xOf(times[times.length - 1 - i]).toFixed(1)},${yOf(v).toFixed(1)}`),
+        "Z"
+      ].join(" ");
+
+      const tNow = times[currentTimeIdx];
+      const xNow = xOf(tNow);
+      const early = DATA.meta.early_window_ms;
+      const late = DATA.meta.late_window_ms;
+
+      const sigDots = times.map((t, i) =>
+        (sig[i] && t >= 0) ? `<rect x="${(xOf(t) - 2.5).toFixed(1)}" y="${(H - pad.b - 7).toFixed(1)}" width="5" height="4" fill="#D94E34" />` : ""
+      ).join("");
+
+      const xTicks = [-100, 0, 100, 200, 300, 400, 490].map(tk => `
+        <line x1="${xOf(tk)}" y1="${H - pad.b}" x2="${xOf(tk)}" y2="${H - pad.b + 5}" stroke="#D8D5CE" />
+        <text x="${xOf(tk)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="#5C5B57">${tk === 490 ? 500 : tk}</text>
+      `).join("");
+
+      // Collision-free right-edge direct labels
+      const rawLabels = [
+        { text: "Aligned", color: "#D94E34", weight: 600, y: yOf(gloc[gloc.length - 1]) },
+        { text: "Base", color: "#2B5C8F", weight: 500, y: yOf(base[base.length - 1]) },
+        { text: "Humans", color: "#0D9488", weight: 500, y: yOf(hMu[hMu.length - 1]) },
+        { text: "Untrained", color: "#6B7280", weight: 400, y: yOf(untr[untr.length - 1]) },
+      ].sort((a, b) => a.y - b.y);
+      for (let i = 1; i < rawLabels.length; i++) {
+        if (rawLabels[i].y - rawLabels[i - 1].y < 15) rawLabels[i].y = rawLabels[i - 1].y + 15;
+      }
+      const labelsSvg = rawLabels.map(l =>
+        `<text x="${W - pad.r + 8}" y="${(l.y + 4).toFixed(1)}" font-size="11.5" font-weight="${l.weight}" fill="${l.color}">${l.text}</text>`
+      ).join("");
+
+      svg.innerHTML = `
+        <rect x="${xOf(early[0])}" y="${pad.t}" width="${xOf(early[1]) - xOf(early[0])}" height="${ph}" fill="#ECEAE3" opacity="0.8" />
+        <rect x="${xOf(late[0])}" y="${pad.t}" width="${xOf(late[1]) - xOf(late[0])}" height="${ph}" fill="#F6EFEA" opacity="0.7" />
+        <line x1="${xOf(0)}" y1="${pad.t}" x2="${xOf(0)}" y2="${H - pad.b}" stroke="#D8D5CE" stroke-dasharray="3,3" />
+        <line x1="${pad.l}" y1="${yOf(0)}" x2="${W - pad.r}" y2="${yOf(0)}" stroke="#D8D5CE" />
+        <line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#D8D5CE" />
+        <line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#D8D5CE" />
+
+        <path d="${ribbon}" fill="#0D9488" opacity="0.16" />
+        <path d="${pathOf(hMu)}" fill="none" stroke="#0D9488" stroke-width="1.3" stroke-dasharray="5,3" opacity="0.8" />
+        <path d="${pathOf(untr)}" fill="none" stroke="#6B7280" stroke-width="1.4" stroke-dasharray="4,3" />
+        <path d="${pathOf(base)}" fill="none" stroke="#2B5C8F" stroke-width="2.2" />
+        <path d="${pathOf(gloc)}" fill="none" stroke="#D94E34" stroke-width="2.6" />
+
+        ${sigDots}
+
+        <line x1="${xNow}" y1="${pad.t}" x2="${xNow}" y2="${H - pad.b}" stroke="#141413" stroke-width="1.4" />
+        <circle cx="${xNow}" cy="${yOf(base[currentTimeIdx])}" r="4.2" fill="#2B5C8F" />
+        <circle cx="${xNow}" cy="${yOf(gloc[currentTimeIdx])}" r="4.8" fill="#D94E34" />
+
+        ${labelsSvg}
+
+        <text x="${xOf(105)}" y="${pad.t + 14}" text-anchor="middle" font-size="10" fill="#5C5B57">Early visual</text>
+        <text x="${xOf(325)}" y="${pad.t + 14}" text-anchor="middle" font-size="10" fill="#5C5B57">Late semantic</text>
+        ${xTicks}
+      `;
+
+      const d = gloc[currentTimeIdx] - base[currentTimeIdx];
+      const sign = d >= 0 ? "+" : "";
+      document.getElementById("msReadout").textContent = `${Math.round(tNow)} ms`;
+      document.getElementById("windowNote").textContent =
+        `At ${Math.round(tNow)} ms: ${DATA.models[currentModel].label} Base = ${base[currentTimeIdx].toFixed(3)}, ` +
+        `Aligned = ${gloc[currentTimeIdx].toFixed(3)} (${sign}${d.toFixed(3)}).`;
+    }
+
+    function renderCases() {
+      const wrap = document.getElementById("casesList");
+      const maxAbs = 0.36;
+      const barSvg = (early, late) => {
+        const mid = 140;
+        const scale = 110 / maxAbs;
+        const drawRow = (y, val, color, label) => {
+          const w = Math.abs(val) * scale;
+          const x = val >= 0 ? mid : mid - w;
+          const txtX = val >= 0 ? mid + w + 6 : mid - w - 6;
+          const anchor = val >= 0 ? "start" : "end";
+          return `
+            <text x="0" y="${y + 10}" font-size="10.5" fill="#5C5B57">${label}</text>
+            <rect x="${x.toFixed(1)}" y="${y}" width="${Math.max(2, w).toFixed(1)}" height="12" rx="1.5" fill="${color}" />
+            <text x="${txtX.toFixed(1)}" y="${y + 10}" text-anchor="${anchor}" font-size="10.5" font-weight="600" fill="${color}">${val >= 0 ? "+" : ""}${val.toFixed(3)}</text>
+          `;
+        };
+        return `
+          <svg class="case-bars" viewBox="0 0 280 44" aria-hidden="true">
+            <line x1="${mid}" y1="2" x2="${mid}" y2="42" stroke="#D8D5CE" stroke-width="1" />
+            ${drawRow(4, early, "#2B5C8F", "Early")}
+            ${drawRow(24, late, "#D94E34", "Late")}
+          </svg>
+        `;
+      };
+
+      wrap.innerHTML = DATA.object_cases.map(c => `
+        <div class="case-item ${c.kind === "early_hurt" ? "hurt" : "gain"}">
+          <div class="case-head">
+            <span class="case-title">${cleanName(c.name)}</span>
+            <span class="case-tag">${c.kind === "early_hurt" ? "Early visual loss" : "Late semantic gain"}</span>
+          </div>
+          ${barSvg(c.early_delta, c.late_delta)}
+          <p class="case-note">${c.note}</p>
+        </div>
+      `).join("");
+    }
+
+    function bindControls() {
+      const slider = document.getElementById("timeSlider");
+      slider.max = DATA.times_ms.length - 1;
+      currentTimeIdx = DATA.times_ms.findIndex(t => t >= 370);
+      if (currentTimeIdx < 0) currentTimeIdx = Math.floor(DATA.times_ms.length / 2);
+      slider.value = currentTimeIdx;
+
+      slider.addEventListener("input", () => {
+        currentTimeIdx = parseInt(slider.value, 10);
+        drawTopomap();
+        drawCurves();
+      });
+
+      document.querySelectorAll("#modelSwitch button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#modelSwitch button").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          currentModel = btn.dataset.model;
+          drawTopomap();
+          drawCurves();
+        });
+      });
+
+      document.querySelectorAll("#metricSwitch button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#metricSwitch button").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          currentMetric = btn.dataset.metric;
+          drawCurves();
+        });
+      });
+
+      const playBtn = document.getElementById("playTimeBtn");
+      playBtn.addEventListener("click", () => {
+        if (playTimer) {
+          clearInterval(playTimer);
+          playTimer = null;
+          playBtn.textContent = "Play 0.05x";
+          return;
+        }
+        playBtn.textContent = "Pause";
+        if (currentTimeIdx >= DATA.times_ms.length - 1) currentTimeIdx = 0;
+        playTimer = setInterval(() => {
+          currentTimeIdx = (currentTimeIdx + 1) % DATA.times_ms.length;
+          slider.value = currentTimeIdx;
+          drawTopomap();
+          drawCurves();
+        }, 160);
+      });
+    }
+
+    async function boot() {
+      try {
+        const resp = await fetch("data/results.json", { cache: "no-store" });
+        if (!resp.ok) throw new Error("not found");
+        DATA = await resp.json();
+      } catch {
+        DATA = buildFallbackData();
+        document.getElementById("previewBanner").classList.add("visible");
+      }
+      LOCAL_IMGS_AVAILABLE = await probeLocalImages(DATA.demo.rsvp_items);
+      initRSVP();
+      initGame();
+      bindControls();
+      drawTopomap();
+      drawCurves();
+      renderCases();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
