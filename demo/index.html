@@ -1124,17 +1124,15 @@
       const wrap = document.getElementById("casesList");
       const maxAbs = 0.36;
       const barSvg = (early, late) => {
-        const mid = 140;
-        const scale = 110 / maxAbs;
+        const mid = 138;
+        const scale = 82 / maxAbs;
         const drawRow = (y, val, color, label) => {
           const w = Math.abs(val) * scale;
           const x = val >= 0 ? mid : mid - w;
-          const txtX = val >= 0 ? mid + w + 6 : mid - w - 6;
-          const anchor = val >= 0 ? "start" : "end";
           return `
             <text x="0" y="${y + 10}" font-size="10.5" fill="#5C5B57">${label}</text>
             <rect x="${x.toFixed(1)}" y="${y}" width="${Math.max(2, w).toFixed(1)}" height="12" rx="1.5" fill="${color}" />
-            <text x="${txtX.toFixed(1)}" y="${y + 10}" text-anchor="${anchor}" font-size="10.5" font-weight="600" fill="${color}">${val >= 0 ? "+" : ""}${val.toFixed(3)}</text>
+            <text x="278" y="${y + 10}" text-anchor="end" font-size="10.5" font-weight="600" fill="${color}">${val >= 0 ? "+" : ""}${val.toFixed(3)}</text>
           `;
         };
         return `
