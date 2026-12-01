@@ -2,7 +2,7 @@
 
 Teaching a vision model to match human odd-one-out similarity judgments makes it group objects by meaning. Using 63-channel human EEG across 5 subjects and 200 held-out THINGS objects, this study tests **when** during the first 500 milliseconds (and **where** across the scalp) that alignment makes a model more brain-like, and where it stays flat or degrades.
 
-**[Explore the 30-second interactive demo](https://v1nayh3g.github.io/when-ai-matches-the-brain/)** · **[Read the 1.5-page write-up](report/writeup.md)**
+**[Explore the 30-second interactive demo](https://v1nayh3g.github.io/When-Does-Human-Aligned-AI-Match-The-Brain-/)** · **[Read the 1.5-page write-up](report/writeup.md)**
 
 ![63-channel scalp searchlight delta topomaps for DINOv2 and ResNet-50](results/figures/fig2_scalp_wave.png)
 

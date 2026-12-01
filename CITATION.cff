@@ -5,8 +5,8 @@ type: software
 authors:
   - alias: v1nayh3g
     given-names: Vinay
-repository-code: "https://github.com/v1nayh3g/when-ai-matches-the-brain"
-url: "https://v1nayh3g.github.io/when-ai-matches-the-brain/"
+repository-code: "https://github.com/v1nayh3g/When-Does-Human-Aligned-AI-Match-The-Brain-"
+url: "https://v1nayh3g.github.io/When-Does-Human-Aligned-AI-Match-The-Brain-/"
 license: MIT
 keywords:
   - neuroai
